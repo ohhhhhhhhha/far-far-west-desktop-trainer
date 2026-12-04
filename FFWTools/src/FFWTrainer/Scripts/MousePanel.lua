@@ -55,7 +55,7 @@ local function install()
         if hook then pcall(UnregisterHook,clickPath,hook.pre,hook.post) end
         -- 0.3.0.7 UI_Template_Button F_ChildClick has no parameters, is not a
         -- delegate signature, and jumps straight to return (bytecode @1728).
-        -- UE4SS OnClicked:Add requires UObject + existing UFunction, not Lua.
+        -- The template's Button_Tab calls F_ChildClick on release (game 0.4.0.0).
         local pre,post=RegisterHook(clickPath,function(context)
             -- Already-dispatched callbacks can outlive the last released view.
             if not next(routes) then return end
@@ -63,6 +63,10 @@ local function install()
             if not route then return end
             local owner,entry=route.owner,route.entry
             if not owner.active or not entry.visible or not entry.enabled or not owner:ownsInput() then return end
+            -- Button_Tab fires on release, also when the press ends off the button; only a
+            -- release over the button counts as a click.
+            local okHover,hovered=pcall(function() return entry.button:IsHovered() end)
+            if not (okHover and hovered) then return end
             local controller=owner.options.controller
             if owner.options.getController then controller=owner.options.getController() end
             -- The previous controller may stay valid during travel. Compare
@@ -92,17 +96,21 @@ function Panel:button(id,spec)
         assert(valid(host),'mouse control host creation failed')
         host.bHasScriptImplementedPaint=false;host.bHasScriptImplementedTick=false;host.bIsFocusable=false
         host.playerHoverSound=false
-        local button=StaticConstructObject(StaticFindObject('/Script/UMG.Button'),host.WidgetTree)
-        local label=StaticConstructObject(StaticFindObject('/Script/UMG.TextBlock'),host.WidgetTree)
-        assert(valid(button) and valid(label),'mouse control creation failed')
+        -- Game 0.4.0.0: OnClicked:Add (and OnReleased:Add) on a Button created from Lua returns
+        -- without error but never fires, so the press registers and the click is lost. Keep the
+        -- template's own Button_Tab instead: the game wires it itself (OnButtonReleased ->
+        -- disp_Click -> F_ChildClick), which is the function hooked above.
+        local button,label,image=host.Button_Tab,host.TextBlock_Text,host.ImageBackground
+        assert(valid(button) and valid(label),'mouse control template widgets missing')
         button.IsFocusable=false
-        host.WidgetTree.RootWidget=button
-        label:SetVisibility(3);label:SetAutoWrapText(false);label:SetTextOverflowPolicy(1)
-        button:AddChild(label)
+        if valid(host.Image_Icon) then host.Image_Icon:SetVisibility(1) end
+        -- The template's caption row is laid out for taller buttons and is clipped here;
+        -- TrainerView draws each caption as ordinary text above the button instead.
+        if valid(host.HorizontalBox_Content) then host.HorizontalBox_Content:SetVisibility(1) end
+        label:SetVisibility(1);label:SetAutoWrapText(false);label:SetTextOverflowPolicy(1)
         local slot=self.options.root:AddChildToCanvas(host)
-        entry={host=host,button=button,label=label,slot=slot,routeKey=identity(host)};self.buttons[id]=entry
+        entry={host=host,button=button,label=label,image=valid(image) and image or nil,slot=slot,routeKey=identity(host)};self.buttons[id]=entry
         routes[entry.routeKey]={owner=self,entry=entry}
-        button.OnClicked:Add(host,clickName)
     end
     entry.action,entry.value=spec.action,spec.value
     entry.visible,entry.enabled=spec.visible~=false,spec.enabled~=false
@@ -111,6 +119,7 @@ function Panel:button(id,spec)
     local font=entry.label.Font;font.FontObject=self.options.font;font.Size=spec.size or 15;entry.label:SetFont(font)
     local tint=entry.label.ColorAndOpacity;tint.SpecifiedColor=color(.94,.95,.97);entry.label:SetColorAndOpacity(tint)
     entry.button:SetBackgroundColor(spec.selected and color(.32,.23,.1) or color(.08,.13,.18))
+    if entry.image then entry.image:SetColorAndOpacity(spec.selected and color(.32,.23,.1) or color(.08,.13,.18)) end
     entry.button:SetIsEnabled(entry.enabled)
     entry.host:SetVisibility(self.active and entry.visible and 4 or 2)
     return entry
@@ -217,7 +226,6 @@ function Panel:dispose(abandon)
     self:hide(abandon)
     for _,entry in pairs(self.buttons) do
         routes[entry.routeKey]=nil
-        if not abandon and valid(entry.button) and valid(entry.host) then cleanup(self,function() entry.button.OnClicked:Remove(entry.host,clickName) end) end
         if not abandon and valid(entry.host) then cleanup(self,function() entry.host:RemoveFromParent() end) end
     end
     self.buttons={}

@@ -184,6 +184,23 @@ ok,message,detail=P.apply('gold','100',ctx)
 eq(ok,false,'returning save call alone cannot confirm the save object was updated')
 eq(detail.changed,true);eq(detail.saveRequested,true);eq(detail.savePrepared,false)
 eq(detail.persisted,false)
+-- Game 0.4.0.0: the getter takes useLocalCache (the trainer reads runtimeInventory, false)
+-- and the cached inventory map is rebuilt after a write.
+ctx=fixture();local oldGetter=ctx.playerDatas.F_GetAmountFromInventory;local cacheFlags,refreshes={},0
+function ctx.playerDatas:F_GetAmountFromInventory(progress,key,useLocalCache,world,amount,contains)
+    cacheFlags[#cacheFlags+1]=useLocalCache;oldGetter(self,progress,key,world,amount,contains)
+end
+function ctx.playerDatas:F_RefreshInventoryCache(world) assert(world==ctx.gameInstance,'native world context');refreshes=refreshes+1 end
+ok,message,detail=P.apply('gold','4102',ctx)
+eq(ok,true,message);eq(raw(ctx,'moneyGold'),4102);eq(detail.savePrepared,true)
+eq(#cacheFlags,2,'read before and after the write');eq(cacheFlags[1],false);eq(cacheFlags[2],false)
+eq(refreshes,1,'cache rebuilt once after the write')
+ctx=fixture();ctx.playerDatas.F_RefreshInventoryCache=function() error('refresh failed') end
+function ctx.playerDatas:F_GetAmountFromInventory(progress,key,useLocalCache,world,amount,contains)
+    oldGetter(self,progress,key,world,amount,contains)
+end
+ok,message,detail=P.apply('gold','100',ctx)
+eq(ok,false,'a failed cache rebuild is visible');eq(ctx.gameInstance.saveCalls,0,'no save after a failed rebuild')
 -- Each magic school uses its own XP row; the similarly named individual spell
 -- remains an ownership count and must never be edited by a school-level action.
 for _,key in ipairs({'itemAcid','itemElec','itemFire','itemVoodoo','itemCactus','itemIce'}) do

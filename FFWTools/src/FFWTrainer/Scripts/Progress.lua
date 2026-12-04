@@ -190,12 +190,28 @@ local function library(c,key,path)
     local cdo=class:GetCDO();assert(valid(cdo),'Native library default object unavailable')
     return cdo
 end
+-- Game 0.4.0.0 added a cached inventory map (BP_CanyonGameInstance.playerInventoryCached),
+-- F_RefreshInventoryCache to rebuild it from playerProgress, and a third `useLocalCache`
+-- input on F_GetAmountFromInventory. Both arrived together, so the rebuild function marks
+-- the new signature. runtimeInventory stays the record the game adds to and saves.
+local function hasInventoryCache(lib)
+    local ok,fn=pcall(function() return lib.F_RefreshInventoryCache end)
+    if not ok or fn==nil then return false end
+    if type(fn)=='function' then return true end
+    local checked,isValid=pcall(function() return fn:IsValid() end)
+    return checked and isValid==true
+end
 local function nativeAmount(lib,gi,key)
     -- UE4SS 1181 requires a Lua table for this non-const OutParm struct reference.
     -- The getter only consumes runtimeInventory; passing it makes a temporary copy.
     local progress={[F.inventory]=field(field(gi,'playerProgress'),F.inventory)}
     local amount,contains={},{}
-    lib:F_GetAmountFromInventory(progress,FName(key),gi,amount,contains)
+    if hasInventoryCache(lib) then
+        -- useLocalCache=false reads runtimeInventory itself, which is what the trainer edits.
+        lib:F_GetAmountFromInventory(progress,FName(key),false,gi,amount,contains)
+    else
+        lib:F_GetAmountFromInventory(progress,FName(key),gi,amount,contains)
+    end
     local n,p=out(amount,'amount'),out(contains,'contains')
     assert(integer(n) and n>=0 and type(p)=='boolean','Missing native inventory getter output')
     return n,p
@@ -261,6 +277,8 @@ function P.apply(id,text,context)
         stage='write'
         writeSelected(progress,rows,found,entry.inventoryKey,details.rawAfter)
         details.changed=true
+        -- Game 0.4.0.0 menus read the cached map; rebuild it the way the game does after loading.
+        if hasInventoryCache(lib) then lib:F_RefreshInventoryCache(c.gameInstance) end
         stage='verify'
         local actual,present=nativeAmount(lib,c.gameInstance,entry.inventoryKey)
         details.observedRaw=actual

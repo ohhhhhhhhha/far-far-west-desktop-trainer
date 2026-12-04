@@ -43,7 +43,16 @@ function Renderer:_create(controller)
     for _, path in ipairs(requiredFunctions) do assert(valid(StaticFindObject(path)), "missing UMG binding " .. path) end
     controller = controller or self.options.getController()
     assert(valid(controller), "local controller unavailable")
-    local hostClass = asset("/Game/Interfaces/UI_Joker_Informations.UI_Joker_Informations_C")
+    -- Game 0.4.0.0 removed UI_Joker_Informations. The host is only an empty frame whose
+    -- root is replaced below, so any plain UserWidget works; keep the old one first.
+    local hostClass
+    for _, path in ipairs({'/Game/Interfaces/UI_Joker_Informations.UI_Joker_Informations_C',
+        '/Game/Interfaces/Spells/UI_Spell_Separator.UI_Spell_Separator_C',
+        '/Game/Interfaces/Cursors/UI_Cursor_Aim.UI_Cursor_Aim_C'}) do
+        local ok, class = pcall(asset, path)
+        if ok then hostClass = class; break end
+    end
+    assert(hostClass, "panel asset unavailable: no host widget class")
     local font = asset("/Game/Materials/Fonts/Font_Text.Font_Text")
     local libraryClass=StaticFindObject("/Script/UMG.WidgetBlueprintLibrary")
     assert(valid(libraryClass), "widget library is not loaded")
@@ -187,7 +196,10 @@ function Renderer:render(model)
                 entry.label.Slot:SetPadding({Left=6,Top=0,Right=6,Bottom=0})
                 entry.captionAligned=true
             end
-            if command.backgroundColor then entry.button:SetBackgroundColor(tint(command.backgroundColor)) end
+            if command.backgroundColor then
+                entry.button:SetBackgroundColor(tint(command.backgroundColor))
+                if entry.image then entry.image:SetColorAndOpacity(tint(command.backgroundColor)) end
+            end
             if command.textColor then
                 local color=entry.label.ColorAndOpacity;color.SpecifiedColor=tint(command.textColor);entry.label:SetColorAndOpacity(color)
             end
@@ -200,6 +212,7 @@ function Renderer:render(model)
         item.slot:SetPosition({X = command.x * scale, Y = (command.y - (command.kind == "line" and 1 or 0)) * scale})
         item.slot:SetSize({X = command.width * scale, Y = command.height * scale})
         if command.kind == "text" then
+            local z = command.z or 0; pcall(function() item.slot:SetZOrder(z) end)
             widget:SetText(FText(command.text))
             widget:SetAutoWrapText(command.wrap==true)
             widget:SetJustification(command.justification or 0)

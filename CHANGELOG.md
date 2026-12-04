@@ -1,5 +1,16 @@
 # Changelog / 更新记录
 
+## Unreleased
+
+- Game 0.4.0.0 (3 December update) removed `UI_Joker_Informations`; the panel host now falls back to another plain UserWidget (`UI_Spell_Separator`, then `UI_Cursor_Aim`).
+- Mouse controls keep the game template's own `Button_Tab`, which the game wires to `F_ChildClick`. On 0.4.0.0, `OnClicked:Add` on a Lua-created Button returns without error but never fires. A release only counts over the button.
+- Button captions are drawn as text above the template button; its own caption row is clipped in these shorter buttons.
+- Apply works again on 0.4.0.0: `F_GetAmountFromInventory` gained a `useLocalCache` input (the trainer passes false and keeps reading `runtimeInventory`), and the game's new cached inventory map is rebuilt with `F_RefreshInventoryCache` after a write so menus show the new value. Older games keep the previous call.
+
+Standalone candidate: 49/49 Wasmoon test files passed (new: trainer_game_0400_ui_test). Live game 0.4.0.0 with the Nexus 1183 framework and updated signatures: the panel opens, tabs, rows, pages and Apply respond to clicks, and Apply on gold reported a verified change and a save request in the saloon. Disk durability after a restart and the level entries were not separately checked.
+
+适配游戏 0.4.0.0：面板宿主在 UI_Joker_Informations 缺失时回退；鼠标按钮改用游戏模板自带的 Button_Tab（Lua 添加的 OnClicked 委托在此版本不触发）；按钮文字改为在按钮上方绘制；进度读取适配新增的 useLocalCache 参数，写入后刷新游戏的库存缓存。
+
 ## 0.4.0-beta.7 — 2026-11-04
 
 - Cancel delayed Apply when the selected progress entry or input context changes. Repeated entry loads reuse the active trainer; stopping cancels its native loop.

@@ -12,6 +12,8 @@ function E.install()
     function methods:GetWorld() return self.world end
     function methods:GetCDO() return self end
     function methods:SetVisibility(v) self.Visibility=v end
+    function methods:IsHovered() return self.hovered~=false end
+    function methods:SetZOrder(v) self.zOrder=v end
     function methods:SetIsEnabled(v) self.enabled=v end
     function methods:SetText(v) self.text=v end
     function methods:GetText() return self.text or '' end
@@ -71,6 +73,14 @@ function E.install()
     function methods:Create(_,class,pc)
         local o=e.object(class.path);o.controller=pc;o.WidgetTree=e.object('WidgetTree');o.WidgetTree.RootWidget=e.object('OriginalRoot')
         if class.path:find('UI_Joker_Informations',1,true) then e.hosts[#e.hosts+1]=o end
+        if class.path:find('UI_Template_Button',1,true) then
+            -- Game template (0.4.0.0): Button_Tab is wired by the game itself
+            -- (OnButtonReleased -> disp_Click -> F_ChildClick on this host), not by Lua.
+            o.Button_Tab=e.object('/Script/UMG.Button');o.Button_Tab.OnClicked.bindings[1]={target=o,name='F_ChildClick',native=true}
+            o.TextBlock_Text=e.object('/Script/UMG.TextBlock');o.TextBlock_Text.Slot=e.object('HorizontalBoxSlot')
+            o.ImageBackground=e.object('/Script/UMG.Image');o.Image_Icon=e.object('/Script/UMG.Image')
+            o.HorizontalBox_Content=e.object('/Script/UMG.HorizontalBox');o.WidgetTree.RootWidget=e.object('Overlay')
+        end
         return o
     end
     function methods:SetInputMode_GameAndUIEx(pc,focus,lock,hide,flush)

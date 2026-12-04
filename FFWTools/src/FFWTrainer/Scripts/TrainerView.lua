@@ -8,6 +8,10 @@ function V.layout(m,vp)
     local function button(id,t,x,y,bw,bh,action,value,selected,enabled)
         c[#c+1]={kind='button',id=id,text=t,x=x,y=y,width=bw,height=bh,size=15,action=action or id,value=value,
             selected=selected,enabled=enabled~=false,backgroundColor=selected and '#B48B49' or '#44363B',textColor=selected and '#17141D' or '#F4E7CA'}
+        -- Caption as ordinary text above the button (z 10): the game template's own caption
+        -- row does not fit these short buttons. Size 13 and a 14 px inset leave padding.
+        c[#c+1]={kind='text',text=t or '',x=x+14,y=y+(bh-13*1.6)/2,width=bw-28,height=13*1.6,size=13,justification=1,z=10,
+            color=enabled==false and '#8C8378' or (selected and '#17141D' or '#F4E7CA')}
     end
     local function input(id,t,key,hint,x,y,bw)
         c[#c+1]={kind='input',id=id,text=t,resetKey=key,hint=hint,x=x,y=y,width=bw,height=42,size=16}

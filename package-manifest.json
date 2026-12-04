@@ -203,6 +203,7 @@
     "FFWTools/tests/trainer_bridge_test.lua",
     "FFWTools/tests/trainer_compatibility_test.lua",
     "FFWTools/tests/trainer_deferred_callbacks_test.lua",
+    "FFWTools/tests/trainer_game_0400_ui_test.lua",
     "FFWTools/tests/trainer_ground_pickups_test.lua",
     "FFWTools/tests/trainer_hotkeys_mouse_test.lua",
     "FFWTools/tests/trainer_ingame_test.lua",

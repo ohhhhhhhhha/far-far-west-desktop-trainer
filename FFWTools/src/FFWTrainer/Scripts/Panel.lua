@@ -383,7 +383,15 @@ function P.createView(query,onAction,options)
     options=options or {}
     local getController=options.getController or require('UEHelpers').GetPlayerController
     local controller=options.context and options.context.controller or getController()
-    local host=StaticFindObject('/Game/Interfaces/UI_Joker_Informations.UI_Joker_Informations_C')
+    -- Game 0.4.0.0 removed UI_Joker_Informations; fall back to another plain UserWidget host.
+    local host
+    for _,path in ipairs({'/Game/Interfaces/UI_Joker_Informations.UI_Joker_Informations_C',
+        '/Game/Interfaces/Spells/UI_Spell_Separator.UI_Spell_Separator_C',
+        '/Game/Interfaces/Cursors/UI_Cursor_Aim.UI_Cursor_Aim_C'}) do
+        host=StaticFindObject(path)
+        if not valid(host) and type(LoadAsset)=='function' then pcall(LoadAsset,path);host=StaticFindObject(path) end
+        if valid(host) then break end
+    end
     local library=StaticFindObject('/Script/UMG.WidgetBlueprintLibrary')
     assert(valid(controller) and valid(host) and valid(library),'玩家控制器或 UMG 宿主未加载')
     local widget=library:GetCDO():Create(controller,host,controller)

@@ -54,11 +54,15 @@ end)end)
 T.test('unloaded game UI classes cannot reach native Create during a map transition',function()engine(function(e)
  local ui=require('TrainerUI').new{read=function()return {values={}}end};ui:toggle('resources')
  local r=require('CanvasView').new{getController=function()return e.controller end,layout=require('TrainerView').layout,viewport=function()return {width=1280,height=720,dpiScale=1}end}
- local cls=StaticFindObject('/Game/Interfaces/UI_Joker_Informations.UI_Joker_Informations_C');cls.destroyed=true
+ local hosts={'/Game/Interfaces/UI_Joker_Informations.UI_Joker_Informations_C','/Game/Interfaces/Spells/UI_Spell_Separator.UI_Spell_Separator_C',
+  '/Game/Interfaces/Cursors/UI_Cursor_Aim.UI_Cursor_Aim_C'}
+ for _,path in ipairs(hosts) do StaticFindObject(path).destroyed=true end
+ local cls=StaticFindObject(hosts[1])
  local lib=StaticFindObject('/Script/UMG.WidgetBlueprintLibrary');local create=lib.Create;local calls=0
  lib.Create=function(...)calls=calls+1;return create(...)end
  pcall(function()r:render(ui:model())end);T.eq(calls,0,'missing host class is rejected before the native factory')
- cls.destroyed=false;r:render(ui:model());T.eq(r.attached,true);r:discard()
+ for _,path in ipairs(hosts) do StaticFindObject(path).destroyed=false end
+ r:render(ui:model());T.eq(r.attached,true);r:discard()
 end)end)
 T.test('same-controller travel releases only this overlay lock through the freshly resolved owner',function()engine(function(e)
  e.controller:SetIgnoreLookInput(true) -- a pre-existing game/menu lock
